@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   activeSales,
   adjustStock,
+  buildMovements,
   buildSale,
   cancelSaleRecord,
   clampDiscount,
@@ -208,4 +209,20 @@ test('edição não acusa duplicidade contra o próprio registro', () => {
   ];
   assert.equal(duplicateClient(clients, { doc: '12345678900', email: 'ana@email.com' }, 1), false);
   assert.equal(duplicateClient(clients, { doc: '', email: 'bia@email.com' }, 1), true);
+});
+
+test('movimentações ganham id sequencial e ignoram quantidade zero', () => {
+  const existing = [{ id: 7, qty: 5 }];
+  const built = buildMovements(existing, [
+    { productId: 1, name: 'A', type: 'venda', qty: -2, balance: 3, ref: 'Venda #001' },
+    { productId: 2, name: 'B', type: 'ajuste', qty: 0, balance: 10 },
+    { productId: 2, name: 'B', type: 'entrada', qty: 4, balance: 14 },
+  ], '2027-01-01');
+  assert.deepEqual(built.map((m) => [m.id, m.qty, m.date]), [[8, -2, '2027-01-01'], [9, 4, '2027-01-01']]);
+  assert.equal(built[1].ref, '');
+});
+
+test('backup antigo sem histórico importa com histórico vazio', () => {
+  const backup = parseBackup(JSON.stringify({ products: [], clients: [], sales: [], fin: [] }));
+  assert.deepEqual(backup.movements, []);
 });
