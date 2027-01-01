@@ -166,6 +166,8 @@ export const DEFAULT_SETTINGS = {
   startCollapsed: false,
   defaultPay: 'dinheiro',
   defaultMinStock: 5,
+  apiBaseUrl: '',
+  apiCompanyId: '',
 };
 
 export function normalizeSettings(saved) {

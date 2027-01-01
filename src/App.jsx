@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ACCENTS, activeSales, adjustStock, buildMovements, buildSale, cancelSaleRecord, clampDiscount, clientPurchaseCount, DEFAULT_SETTINGS, duplicateClient, duplicateProductCode, inPeriod, inventoryBreakdown, isCancelledSale, last7Days, localDateISO, MOVEMENT_LABELS, periodRange, normalizeSettings, parseBackup, productSalesReport, stockSliderMax, validStoreList } from './lib/erp.js';
+import { createErpApi, unwrapResults } from './lib/api.js';
 
 const SEED = {
   products: [
@@ -104,6 +105,29 @@ function App() {
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.qty, 0);
   const total = subtotal * (1 - clampDiscount(discount) / 100);
   const notify = (message) => setToast(message);
+  const connectApi = async ({ apiBaseUrl, apiCompanyId, username, password }) => {
+    const api = createErpApi({ baseUrl: apiBaseUrl, companyId: apiCompanyId });
+    await api.health();
+    const tokens = await api.login(username, password);
+    const authenticatedApi = createErpApi({
+      baseUrl: apiBaseUrl, companyId: apiCompanyId, token: tokens.access,
+    });
+    const [productPayload, customerPayload, salesPayload, financePayload] = await Promise.all([
+      authenticatedApi.products(), authenticatedApi.customers(),
+      authenticatedApi.sales(), authenticatedApi.finance(),
+    ]);
+    const counts = {
+      products: unwrapResults(productPayload).length,
+      customers: unwrapResults(customerPayload).length,
+      sales: unwrapResults(salesPayload).length,
+      finance: unwrapResults(financePayload).length,
+    };
+    // Token remains in the current tab session; the password is never persisted.
+    sessionStorage.setItem('erp-api-access-token', tokens.access);
+    sessionStorage.setItem('erp-api-base-url', apiBaseUrl.replace(/\\/+$/, ''));
+    sessionStorage.setItem('erp-api-company-id', apiCompanyId);
+    return counts;
+  };
   const addToCart = (product) => {
     if (product.stock < 1) return notify('Produto sem estoque.');
     setCart((current) => current.some((line) => line.id === product.id)
@@ -263,7 +287,7 @@ function App() {
         {page === 'produtos' && <Products products={filteredProducts} onAdd={() => openProduct()} onEdit={openProduct} onDelete={deleteProduct} />}
         {page === 'relatorios' && <Reports sales={sales} products={products} clients={clients} tab={reportTab} setTab={setReportTab} exportCsv={exportCsv} onCancel={cancelSale} />}
         {page === 'financeiro' && <Finance fin={fin} onAdd={() => setModal('fin')} />}
-        {page === 'configuracoes' && <Settings theme={theme} setTheme={setTheme} notify={notify} settings={settings} setSettings={setSettings} onExport={exportBackup} onImport={importBackup} onReset={resetDemo} />}
+        {page === 'configuracoes' && <Settings theme={theme} setTheme={setTheme} notify={notify} settings={settings} setSettings={setSettings} onExport={exportBackup} onImport={importBackup} onReset={resetDemo} onConnectApi={connectApi} />}
       </div>
     </main>
     {modal && <Modal title={{ product: editingProduct ? 'Editar Produto' : 'Novo Produto', client: editingClient ? 'Editar Cliente' : 'Novo Cliente', stock: 'Entrada de Estoque', adjust: 'Manutenção de Estoque', fin: 'Novo Lançamento' }[modal]} close={() => setModal('')}>
@@ -310,9 +334,13 @@ function Finance({ fin, onAdd }) {
   const exit = filtered.filter((item) => item.type === 'saida').reduce((sum, item) => sum + item.value, 0);
   return <section className="page active"><div className="section-header"><div><h1>Financeiro</h1><p>Entradas, saídas e fluxo de caixa</p></div><button className="btn btn-primary" onClick={onAdd}><i className="fa-solid fa-plus" /> Lançamento</button></div><PeriodFilter {...period} /><div className="kpi-grid">{[['Total Entradas', brl(enter), 'teal'], ['Total Saídas', brl(exit), 'red'], ['Saldo', brl(enter - exit), enter >= exit ? 'blue' : 'red']].map(([label, value, color]) => <div className={`kpi-card ${color}`} key={label}><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div></div>)}</div><DataTable headers={['Data', 'Descrição', 'Tipo', 'Categoria', 'Valor']}><>{filtered.slice().reverse().map((item) => <tr key={item.id}><td>{item.date}</td><td>{item.desc}</td><td><span className={`tag ${item.type === 'entrada' ? 'tag-success' : 'tag-danger'}`}>{item.type === 'entrada' ? 'Entrada' : 'Saída'}</span></td><td>{item.category}</td><td><strong>{item.type === 'entrada' ? '+' : '−'} {brl(item.value)}</strong></td></tr>)}</></DataTable></section>;
 }
-function Settings({ theme, setTheme, notify, settings, setSettings, onExport, onImport, onReset }) {
+function Settings({ theme, setTheme, notify, settings, setSettings, onExport, onImport, onReset, onConnectApi }) {
   const [form, setForm] = useState(settings);
   const [formTheme, setFormTheme] = useState(theme);
+  const [apiUsername, setApiUsername] = useState('');
+  const [apiPassword, setApiPassword] = useState('');
+  const [apiBusy, setApiBusy] = useState(false);
+  const [apiResult, setApiResult] = useState('');
   const save = (event) => {
     event.preventDefault();
     setSettings(normalizeSettings(form));
@@ -341,6 +369,22 @@ function Settings({ theme, setTheme, notify, settings, setSettings, onExport, on
         <div className="form-group"><label className="form-label" htmlFor="settings-pay">Forma de pagamento padrão</label><select id="settings-pay" className="form-control" {...field('defaultPay')}><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option><option value="pix">Pix</option></select></div>
         <div className="form-group"><label className="form-label" htmlFor="settings-min-stock">Estoque mínimo padrão de produto novo</label><input id="settings-min-stock" className="form-control" type="number" min="0" step="1" {...field('defaultMinStock')} /></div>
         <div className="form-group"><label className="form-label">Versão</label><div className="form-control">InNovaERP v2.2 – InNovaIdeia</div></div>
+      </div></div>
+      <div className="card"><div className="card-header"><h3>Conexão com API Django</h3></div><div className="card-body">
+        <p className="settings-hint">Pré-validação segura do backend: verifica saúde, autenticação JWT e leitura dos módulos. Não importa nem sobrescreve os dados locais.</p>
+        <div className="form-group"><label className="form-label" htmlFor="settings-api-url">URL base da API</label><input id="settings-api-url" className="form-control" placeholder="https://sua-api.onrender.com" value={form.apiBaseUrl || ''} onChange={(event) => setForm((current) => ({ ...current, apiBaseUrl: event.target.value }))} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-api-company">ID da empresa (UUID)</label><input id="settings-api-company" className="form-control" placeholder="UUID da Company cadastrada no Django Admin" value={form.apiCompanyId || ''} onChange={(event) => setForm((current) => ({ ...current, apiCompanyId: event.target.value }))} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-api-user">Usuário Django</label><input id="settings-api-user" className="form-control" autoComplete="username" value={apiUsername} onChange={(event) => setApiUsername(event.target.value)} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-api-password">Senha Django</label><input id="settings-api-password" className="form-control" type="password" autoComplete="current-password" value={apiPassword} onChange={(event) => setApiPassword(event.target.value)} /></div>
+        <div className="settings-actions"><button type="button" className="btn btn-outline" disabled={apiBusy} onClick={async () => {
+          setApiBusy(true); setApiResult('');
+          try {
+            const counts = await onConnectApi({ ...form, username: apiUsername, password: apiPassword });
+            setApiResult(`Conexão autenticada. Leitura: ${counts.products} produtos, ${counts.customers} clientes, ${counts.sales} vendas e ${counts.finance} lançamentos. Dados locais não foram alterados.`);
+          } catch (error) { setApiResult(error.message || 'Falha ao conectar à API.'); }
+          finally { setApiBusy(false); }
+        }}><i className="fa-solid fa-plug" /> {apiBusy ? 'Testando…' : 'Testar API e autenticação'}</button></div>
+        {apiResult && <p className="settings-hint" role="status">{apiResult}</p>}
       </div></div>
       <div className="card"><div className="card-header"><h3>Dados</h3></div><div className="card-body">
         <p className="settings-hint">Os dados ficam neste navegador. Exporte um backup para guardar ou levar para outro aparelho.</p>
