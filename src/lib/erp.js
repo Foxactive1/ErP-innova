@@ -165,7 +165,7 @@ export const DEFAULT_SETTINGS = {
   density: 'confortavel',
   startCollapsed: false,
   defaultPay: 'dinheiro',
-  defaultMinStock: 5,
+  defaultMinStock: 5,\n  apiBaseUrl: '',\n  apiCompanyId: '',
 };
 
 export function normalizeSettings(saved) {
