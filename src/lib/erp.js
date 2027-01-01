@@ -1,0 +1,110 @@
+// Regras puras do InNovaERP, separadas da interface para poderem ser testadas.
+
+export const clampDiscount = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+
+const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+// Data no fuso local do navegador. Usar toISOString() aqui dataria uma venda
+// feita à noite no Brasil com o dia seguinte (UTC).
+export function localDateISO(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// O localStorage pode guardar formato antigo ou corrompido; só aceita lista.
+export function validStoreList(value, fallback) {
+  return Array.isArray(value) ? value : fallback;
+}
+
+export function buildSale({ id, cart, discount, pay, client, date }) {
+  const cleanDiscount = clampDiscount(discount);
+  const subtotal = round2(cart.reduce((sum, line) => sum + line.price * line.qty, 0));
+  const total = round2(subtotal * (1 - cleanDiscount / 100));
+  return {
+    id,
+    clientId: client?.id ?? null,
+    client: client?.name || 'Consumidor Final',
+    items: cart.reduce((n, line) => n + line.qty, 0),
+    lines: cart.map((line) => ({
+      productId: line.id,
+      code: line.code,
+      name: line.name,
+      qty: line.qty,
+      price: line.price,
+      total: round2(line.price * line.qty),
+    })),
+    subtotal,
+    discount: cleanDiscount,
+    total,
+    pay,
+    date,
+  };
+}
+
+// Últimos 7 dias corridos terminando hoje, com receita real das vendas.
+export function last7Days(sales, today = new Date()) {
+  const days = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+    const iso = localDateISO(day);
+    const revenue = round2(
+      sales.filter((sale) => sale.date === iso).reduce((sum, sale) => sum + (Number(sale.total) || 0), 0),
+    );
+    days.push({
+      iso,
+      label: day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
+      revenue,
+    });
+  }
+  return days;
+}
+
+export function inventoryBreakdown(products) {
+  const available = products.filter((p) => p.stock > p.min).length;
+  const low = products.filter((p) => p.stock > 0 && p.stock <= p.min).length;
+  const out = products.filter((p) => !p.stock).length;
+  const total = products.length || 1;
+  const pct = (n) => Math.round((n / total) * 1000) / 10;
+  return { available, low, out, availablePct: pct(available), lowPct: pct(low), outPct: pct(out) };
+}
+
+// Vendas antigas não têm linhas; elas ficam fora do relatório de produtos
+// em vez de entrarem com número inventado.
+export function productSalesReport(sales, products) {
+  const byProduct = new Map();
+  for (const sale of sales) {
+    for (const line of sale.lines || []) {
+      const current = byProduct.get(line.productId) || { qty: 0, revenue: 0 };
+      current.qty += line.qty;
+      current.revenue = round2(current.revenue + line.total);
+      byProduct.set(line.productId, current);
+    }
+  }
+  return products.map((product) => ({
+    product,
+    qty: byProduct.get(product.id)?.qty || 0,
+    revenue: byProduct.get(product.id)?.revenue || 0,
+  }));
+}
+
+export function clientPurchaseCount(sales, client) {
+  return sales.filter((sale) =>
+    sale.clientId != null ? sale.clientId === client.id : sale.client === client.name,
+  ).length;
+}
+
+const normalize = (value) => String(value || '').trim().toLowerCase();
+
+export function duplicateProductCode(products, code) {
+  if (!normalize(code)) return false;
+  return products.some((p) => normalize(p.code) === normalize(code));
+}
+
+export function duplicateClient(clients, { doc, email }) {
+  const cleanDoc = String(doc || '').replace(/\D/g, '');
+  return clients.some((c) => {
+    const sameDoc = cleanDoc && String(c.doc || '').replace(/\D/g, '') === cleanDoc;
+    const sameEmail = normalize(email) && normalize(c.email) === normalize(email);
+    return sameDoc || sameEmail;
+  });
+}

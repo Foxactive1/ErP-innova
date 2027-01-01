@@ -27,12 +27,23 @@ npm run preview
 - Entrada de estoque e alertas de nível baixo
 - Carrinho de PDV com desconto, cliente e forma de pagamento
 - Registro de vendas e lançamentos financeiros
-- Relatório de vendas com exportação CSV
+- Relatório de vendas com exportação CSV, incluindo itens vendidos por produto
+- Dashboard com receita real dos últimos 7 dias e condição atual do estoque
+- Configurações da empresa persistidas no navegador
 - Tema claro ou escuro
 - Persistência local no navegador via `localStorage`
 
 > Os dados são armazenados no navegador e servem para demonstração. O projeto ainda não possui API ou banco de dados compartilhado entre dispositivos.
 
+## Testes
+
+As regras de venda, datas, relatórios e validações ficam em `src/lib/erp.js`
+e têm testes automatizados:
+
+```bash
+npm test
+```
+
 ## Publicação
 
-O projeto pode ser publicado no Vercel como aplicação Vite. Use `npm run build` como comando de build e `dist` como diretório de saída.
+O projeto pode ser publicado no Vercel como aplicação Vite. Use `npm run build` como comando de build e `dist` como diretório de saída. O passo a passo de CI, deploy e vitrine está em [docs/publicacao.md](docs/publicacao.md).
