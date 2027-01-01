@@ -30,3 +30,14 @@ npm run build
 ```
 
 O workflow `.github/workflows/frontend-ci.yml` executa esses três comandos em push e pull request.
+
+
+## Segunda fase — contratos de domínio e adaptadores
+
+A camada `src/lib/api.js` agora expõe operações REST para CRUD de produtos/clientes, ajuste de estoque, checkout, cancelamento e despesas. Os adaptadores mantêm IDs UUID como strings e convertem explicitamente os nomes dos campos entre a interface e o DRF.
+
+- O frontend trabalha com desconto percentual; o backend recebe valor monetário. O adaptador converte o percentual para valor com base no subtotal.
+- O backend grava valores de desconto em moeda, e a leitura calcula o percentual equivalente para os relatórios existentes.
+- A interface usa `dinheiro/cartao/pix`; o contrato da API usa `cash/card/pix`.
+- O ajuste de estoque é uma operação separada; o CRUD de produto não envia saldo.
+- Esta fase prepara e testa os contratos, mas ainda não troca automaticamente o estado local nem executa mutações remotas na interface. Isso será ativado em uma fase seguinte, após configuração e validação de staging.
