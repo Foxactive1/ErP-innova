@@ -144,3 +144,55 @@ export function adjustStock(product, newStock) {
     kind: delta > 0 ? 'entrada' : delta < 0 ? 'saida' : 'sem-alteracao',
   };
 }
+
+// Configurações personalizadas, com padrão seguro para valor antigo ou inválido.
+export const ACCENTS = {
+  roxo: ['#6c63ff', '#43e5c4'],
+  teal: ['#0ea5a4', '#38bdf8'],
+  laranja: ['#f97316', '#f7b731'],
+  rosa: ['#ec4899', '#a855f7'],
+};
+
+export const DEFAULT_SETTINGS = {
+  company: 'InNovaIdeia',
+  doc: '',
+  address: '',
+  tel: '',
+  accent: 'roxo',
+  density: 'confortavel',
+  startCollapsed: false,
+  defaultPay: 'dinheiro',
+  defaultMinStock: 5,
+};
+
+export function normalizeSettings(saved) {
+  const source = saved && typeof saved === 'object' ? saved : {};
+  const merged = { ...DEFAULT_SETTINGS, ...source };
+  if (!ACCENTS[merged.accent]) merged.accent = DEFAULT_SETTINGS.accent;
+  if (!['confortavel', 'compacta'].includes(merged.density)) merged.density = DEFAULT_SETTINGS.density;
+  if (!['dinheiro', 'cartao', 'pix'].includes(merged.defaultPay)) merged.defaultPay = DEFAULT_SETTINGS.defaultPay;
+  merged.startCollapsed = Boolean(merged.startCollapsed);
+  const minStock = Number(merged.defaultMinStock);
+  merged.defaultMinStock = Number.isInteger(minStock) && minStock >= 0 ? minStock : DEFAULT_SETTINGS.defaultMinStock;
+  for (const key of ['company', 'doc', 'address', 'tel']) merged[key] = String(merged[key] ?? '');
+  return merged;
+}
+
+// Backup válido precisa trazer as quatro listas; o resto é recusado inteiro,
+// para uma importação errada não apagar os dados atuais pela metade.
+export function parseBackup(text) {
+  try {
+    const data = JSON.parse(text);
+    const lists = ['products', 'clients', 'sales', 'fin'];
+    if (!data || lists.some((key) => !Array.isArray(data[key]))) return null;
+    return {
+      products: data.products,
+      clients: data.clients,
+      sales: data.sales,
+      fin: data.fin,
+      settings: normalizeSettings(data.settings),
+    };
+  } catch {
+    return null;
+  }
+}

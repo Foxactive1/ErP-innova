@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { adjustStock, buildSale, clampDiscount, clientPurchaseCount, duplicateClient, duplicateProductCode, inventoryBreakdown, last7Days, localDateISO, productSalesReport, stockSliderMax, validStoreList } from './lib/erp.js';
+import { ACCENTS, adjustStock, buildSale, clampDiscount, clientPurchaseCount, DEFAULT_SETTINGS, duplicateClient, duplicateProductCode, inventoryBreakdown, last7Days, localDateISO, normalizeSettings, parseBackup, productSalesReport, stockSliderMax, validStoreList } from './lib/erp.js';
 
 const SEED = {
   products: [
@@ -39,10 +39,8 @@ const readStore = (key, fallback) => {
   catch { return fallback; }
 };
 const readSettings = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem('erp-settings'));
-    return saved && typeof saved === 'object' ? { company: 'InNovaIdeia', doc: '', address: '', tel: '', ...saved } : { company: 'InNovaIdeia', doc: '', address: '', tel: '' };
-  } catch { return { company: 'InNovaIdeia', doc: '', address: '', tel: '' }; }
+  try { return normalizeSettings(JSON.parse(localStorage.getItem('erp-settings'))); }
+  catch { return { ...DEFAULT_SETTINGS }; }
 };
 const brl = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
 const today = () => localDateISO();
@@ -63,16 +61,16 @@ function App() {
   const [fin, setFin] = useState(() => readStore('fin', SEED.fin));
   const [page, setPage] = useState('dashboard');
   const [theme, setTheme] = useState(() => localStorage.getItem('erp-theme') || 'dark');
-  const [collapsed, setCollapsed] = useState(false);
+  const [settings, setSettings] = useState(readSettings);
+  const [collapsed, setCollapsed] = useState(() => readSettings().startCollapsed);
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState('');
   const [toast, setToast] = useState('');
   const [cart, setCart] = useState([]);
   const [discount, setDiscount] = useState(0);
-  const [pay, setPay] = useState('dinheiro');
+  const [pay, setPay] = useState(() => readSettings().defaultPay);
   const [saleClient, setSaleClient] = useState('');
   const [reportTab, setReportTab] = useState('vendas');
-  const [settings, setSettings] = useState(readSettings);
   const [adjustId, setAdjustId] = useState('');
 
   useEffect(() => { localStorage.setItem('erp-products', JSON.stringify(products)); }, [products]);
@@ -84,6 +82,12 @@ function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('erp-theme', theme);
   }, [theme]);
+  useEffect(() => {
+    const [accent, accent2] = ACCENTS[settings.accent] || ACCENTS.roxo;
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--accent-2', accent2);
+    document.documentElement.dataset.density = settings.density;
+  }, [settings.accent, settings.density]);
   useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(''), 2800);
@@ -112,7 +116,7 @@ function App() {
     setFin((current) => [...current, { id: nextId(current), desc: `Venda #${String(sale.id).padStart(3, '0')}`, type: 'entrada', category: 'Vendas', value: sale.total, date: today() }]);
     const client = clients.find((c) => c.id === Number(saleClient));
     if (client) setClients((current) => current.map((c) => c.id === client.id ? { ...c, spent: c.spent + sale.total } : c));
-    setCart([]); setDiscount(0); setSaleClient(''); setPage('dashboard');
+    setCart([]); setDiscount(0); setSaleClient(''); setPay(settings.defaultPay); setPage('dashboard');
     notify(`Venda ${String(sale.id).padStart(3, '0')} finalizada com sucesso.`);
   };
   const createProduct = (event) => {
@@ -155,6 +159,27 @@ function App() {
     setFin((current) => [...current, { id: nextId(current), desc: data.desc, type: data.type, category: data.category || 'Geral', value: Number(data.value), date: data.date || today() }]);
     setModal(''); event.currentTarget.reset(); notify('Lançamento registrado.');
   };
+  const exportBackup = () => {
+    const backup = { app: 'InNovaERP', version: 1, exportedAt: new Date().toISOString(), products, clients, sales, fin, settings };
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    link.download = 'innovaerp-backup.json'; link.click(); URL.revokeObjectURL(link.href);
+    notify('Backup exportado.');
+  };
+  const importBackup = async (file) => {
+    if (!file) return;
+    const backup = parseBackup(await file.text());
+    if (!backup) return notify('Arquivo de backup inválido, nada foi alterado.');
+    if (!window.confirm('Importar o backup e substituir produtos, clientes, vendas, financeiro e configurações atuais?')) return;
+    setProducts(backup.products); setClients(backup.clients); setSales(backup.sales); setFin(backup.fin); setSettings(backup.settings);
+    setCart([]); notify('Backup importado.');
+  };
+  const resetDemo = () => {
+    if (!window.confirm('Restaurar os dados de demonstração? Produtos, clientes, vendas e financeiro atuais serão substituídos.')) return;
+    setProducts(SEED.products); setClients(SEED.clients); setSales(SEED.sales); setFin(SEED.fin);
+    setSettings({ ...DEFAULT_SETTINGS }); setTheme('dark'); setCart([]);
+    notify('Dados de demonstração restaurados.');
+  };
   const exportCsv = () => {
     const rows = [['Data', 'Venda', 'Cliente', 'Itens', 'Total', 'Pagamento'], ...sales.map((s) => [s.date, `#${s.id}`, s.client, s.items, (Number(s.total) || 0).toFixed(2), s.pay])];
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(';')).join('\n');
@@ -170,7 +195,7 @@ function App() {
 
   return <div className="erp-app">
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
-      <div className="sidebar-logo"><div className="logo-icon">IE</div><div className="logo-text"><h2>InNovaERP</h2><span>InNovaIdeia</span></div></div>
+      <div className="sidebar-logo"><div className="logo-icon">IE</div><div className="logo-text"><h2>InNovaERP</h2><span>{settings.company || 'InNovaIdeia'}</span></div></div>
       <nav>{NAV.map((group) => <div key={group.group}><div className="sidebar-section">{group.group}</div>{group.items.map(([id, icon, label]) => <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => { setPage(id); setQuery(''); }}><i className={`fa-solid fa-${icon}`} /><span>{label}</span>{id === 'pdv' && <span className="badge">Novo</span>}</button>)}</div>)}</nav>
       <div className="sidebar-bottom"><button className="nav-item" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><i className={`fa-solid fa-${theme === 'dark' ? 'sun' : 'moon'}`} /><span>Tema</span></button></div>
     </aside>
@@ -184,11 +209,11 @@ function App() {
         {page === 'produtos' && <Products products={filteredProducts} onAdd={() => setModal('product')} onDelete={deleteProduct} />}
         {page === 'relatorios' && <Reports sales={sales} products={products} clients={clients} tab={reportTab} setTab={setReportTab} exportCsv={exportCsv} />}
         {page === 'financeiro' && <Finance fin={fin} enter={enter} exit={exit} onAdd={() => setModal('fin')} />}
-        {page === 'configuracoes' && <Settings theme={theme} setTheme={setTheme} notify={notify} settings={settings} setSettings={setSettings} />}
+        {page === 'configuracoes' && <Settings theme={theme} setTheme={setTheme} notify={notify} settings={settings} setSettings={setSettings} onExport={exportBackup} onImport={importBackup} onReset={resetDemo} />}
       </div>
     </main>
     {modal && <Modal title={{ product: 'Novo Produto', client: 'Novo Cliente', stock: 'Entrada de Estoque', adjust: 'Manutenção de Estoque', fin: 'Novo Lançamento' }[modal]} close={() => setModal('')}>
-      {modal === 'product' && <form onSubmit={createProduct}><div className="form-row"><Field label="Nome" name="name" required /><Field label="Código / SKU" name="code" /><Field label="Categoria" name="category" /><Field label="Emoji" name="emoji" defaultValue="📦" /><Field label="Preço de venda" name="price" type="number" min="0.01" step="0.01" required /><Field label="Custo" name="cost" type="number" min="0" step="0.01" /><Field label="Estoque inicial" name="stock" type="number" min="0" defaultValue="0" /><Field label="Estoque mínimo" name="min" type="number" min="0" defaultValue="5" /></div><FormActions close={() => setModal('')} /></form>}
+      {modal === 'product' && <form onSubmit={createProduct}><div className="form-row"><Field label="Nome" name="name" required /><Field label="Código / SKU" name="code" /><Field label="Categoria" name="category" /><Field label="Emoji" name="emoji" defaultValue="📦" /><Field label="Preço de venda" name="price" type="number" min="0.01" step="0.01" required /><Field label="Custo" name="cost" type="number" min="0" step="0.01" /><Field label="Estoque inicial" name="stock" type="number" min="0" defaultValue="0" /><Field label="Estoque mínimo" name="min" type="number" min="0" defaultValue={settings.defaultMinStock} /></div><FormActions close={() => setModal('')} /></form>}
       {modal === 'client' && <form onSubmit={createClient}><div className="form-row"><Field label="Nome" name="name" required /><Field label="CPF" name="doc" /><Field label="E-mail" name="email" type="email" /><Field label="Telefone" name="tel" /><Field label="Cidade" name="city" /></div><FormActions close={() => setModal('')} /></form>}
       {modal === 'stock' && <form onSubmit={stockEntry}><div className="form-group"><label className="form-label">Produto</label><select className="form-control" name="product" required>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.stock} un.)</option>)}</select></div><div className="form-row"><Field label="Quantidade" name="qty" type="number" min="1" required /><Field label="Novo custo unitário (opcional)" name="cost" type="number" min="0" step="0.01" /></div><FormActions close={() => setModal('')} /></form>}
       {modal === 'adjust' && <StockAdjust products={products} initialId={adjustId} onSave={saveAdjust} close={() => setModal('')} />}
@@ -209,11 +234,50 @@ function Inventory({ products, all, low, out, onAdd, onEntry, onAdjust, onDelete
 function Products({ products, onAdd, onDelete }) { return <section className="page active"><div className="section-header"><div><h1>Produtos</h1><p>Catálogo completo</p></div><button className="btn btn-primary" onClick={onAdd}><i className="fa-solid fa-plus" /> Novo Produto</button></div><DataTable headers={['Código', 'Nome', 'Categoria', 'Preço Venda', 'Custo', 'Margem', 'Estoque', 'Ações']}><>{products.map((p) => <tr key={p.id}><td><code>{p.code}</code></td><td><strong>{p.emoji} {p.name}</strong></td><td>{p.category}</td><td>{brl(p.price)}</td><td>{brl(p.cost)}</td><td>{p.price ? `${Math.round((p.price - p.cost) / p.price * 100)}%` : '—'}</td><td>{p.stock}</td><td><button className="btn btn-danger btn-sm" onClick={() => onDelete(p.id)} aria-label="Excluir produto"><i className="fa-solid fa-trash" /></button></td></tr>)}</></DataTable></section>; }
 function Reports({ sales, products, clients, tab, setTab, exportCsv }) { const revenue = sales.reduce((sum, s) => sum + s.total, 0); return <section className="page active"><div className="section-header"><div><h1>Relatórios</h1><p>Análise e desempenho</p></div><button className="btn btn-outline btn-sm" onClick={exportCsv}><i className="fa-solid fa-download" /> Exportar CSV</button></div><div className="report-tabs">{[['vendas', 'Vendas'], ['produtos', 'Produtos'], ['clientes', 'Clientes']].map(([id, label]) => <button className={`report-tab ${tab === id ? 'active' : ''}`} key={id} onClick={() => setTab(id)}>{label}</button>)}</div>{tab === 'vendas' && <><div className="kpi-grid">{[['Receita Total', brl(revenue)], ['Nº de Vendas', sales.length], ['Ticket Médio', brl(sales.length ? revenue / sales.length : 0)], ['Descontos', brl(sales.reduce((sum, s) => sum + s.subtotal - s.total, 0))]].map(([label, value]) => <div className="kpi-card blue" key={label}><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div></div>)}</div><DataTable headers={['Data', 'Venda', 'Cliente', 'Itens', 'Subtotal', 'Desconto', 'Total', 'Pagamento']}><>{sales.slice().reverse().map((s) => <tr key={s.id}><td>{s.date}</td><td>#{String(s.id).padStart(3, '0')}</td><td>{s.client}</td><td>{s.items}</td><td>{brl(s.subtotal)}</td><td>{s.discount}%</td><td><strong>{brl(s.total)}</strong></td><td>{s.pay}</td></tr>)}</></DataTable></>}{tab === 'produtos' && <DataTable headers={['Produto', 'Preço', 'Estoque', 'Margem', 'Vendidos', 'Receita']}><>{productSalesReport(sales, products).map(({ product: p, qty, revenue: productRevenue }) => <tr key={p.id}><td>{p.emoji} {p.name}</td><td>{brl(p.price)}</td><td>{p.stock}</td><td>{p.price ? `${Math.round((p.price - p.cost) / p.price * 100)}%` : '—'}</td><td>{qty}</td><td>{brl(productRevenue)}</td></tr>)}</></DataTable>}{tab === 'clientes' && <DataTable headers={['Cliente', 'Compras registradas', 'Total gasto', 'Segmento']}><>{clients.slice().sort((a, b) => b.spent - a.spent).map((c) => <tr key={c.id}><td><strong>{c.name}</strong></td><td>{clientPurchaseCount(sales, c)}</td><td>{brl(c.spent)}</td><td>{c.segment}</td></tr>)}</></DataTable>}</section>; }
 function Finance({ fin, enter, exit, onAdd }) { return <section className="page active"><div className="section-header"><div><h1>Financeiro</h1><p>Entradas, saídas e fluxo de caixa</p></div><button className="btn btn-primary" onClick={onAdd}><i className="fa-solid fa-plus" /> Lançamento</button></div><div className="kpi-grid">{[['Total Entradas', brl(enter), 'teal'], ['Total Saídas', brl(exit), 'red'], ['Saldo', brl(enter - exit), enter >= exit ? 'blue' : 'red']].map(([label, value, color]) => <div className={`kpi-card ${color}`} key={label}><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div></div>)}</div><DataTable headers={['Data', 'Descrição', 'Tipo', 'Categoria', 'Valor']}><>{fin.slice().reverse().map((item) => <tr key={item.id}><td>{item.date}</td><td>{item.desc}</td><td><span className={`tag ${item.type === 'entrada' ? 'tag-success' : 'tag-danger'}`}>{item.type === 'entrada' ? 'Entrada' : 'Saída'}</span></td><td>{item.category}</td><td><strong>{item.type === 'entrada' ? '+' : '−'} {brl(item.value)}</strong></td></tr>)}</></DataTable></section>; }
-function Settings({ theme, setTheme, notify, settings, setSettings }) {
+function Settings({ theme, setTheme, notify, settings, setSettings, onExport, onImport, onReset }) {
   const [form, setForm] = useState(settings);
-  const save = (event) => { event.preventDefault(); setSettings(form); notify('Configurações salvas.'); };
+  const [formTheme, setFormTheme] = useState(theme);
+  const save = (event) => {
+    event.preventDefault();
+    setSettings(normalizeSettings(form));
+    setTheme(formTheme);
+    notify('Configurações salvas e aplicadas.');
+  };
   const field = (key) => ({ value: form[key], onChange: (event) => setForm((current) => ({ ...current, [key]: event.target.value })) });
-  return <section className="page active"><div className="section-header"><div><h1>Configurações</h1><p>Personalizar sistema</p></div></div><div className="grid-2 settings-grid"><div className="card"><div className="card-header"><h3>Empresa</h3></div><div className="card-body"><form onSubmit={save}><div className="form-group"><label className="form-label" htmlFor="settings-company">Nome da Empresa</label><input id="settings-company" className="form-control" {...field('company')} /></div><div className="form-group"><label className="form-label" htmlFor="settings-doc">CNPJ</label><input id="settings-doc" className="form-control" placeholder="00.000.000/0001-00" {...field('doc')} /></div><div className="form-group"><label className="form-label" htmlFor="settings-address">Endereço</label><input id="settings-address" className="form-control" placeholder="Rua, Número, Cidade" {...field('address')} /></div><div className="form-group"><label className="form-label" htmlFor="settings-tel">Telefone</label><input id="settings-tel" className="form-control" placeholder="(00) 00000-0000" {...field('tel')} /></div><button className="btn btn-primary" type="submit"><i className="fa-solid fa-floppy-disk" /> Salvar</button></form></div></div><div className="card"><div className="card-header"><h3>Aparência</h3></div><div className="card-body"><div className="form-group"><label className="form-label">Tema</label><select className="form-control" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="dark">Escuro</option><option value="light">Claro</option></select></div><div className="form-group"><label className="form-label">Versão</label><div className="form-control">InNovaERP v2.2 – InNovaIdeia</div></div></div></div></div></section>;
+  const accentNames = { roxo: 'Roxo', teal: 'Verde-azulado', laranja: 'Laranja', rosa: 'Rosa' };
+  return <section className="page active">
+    <div className="section-header"><div><h1>Configurações</h1><p>Personalizar sistema</p></div></div>
+    <form onSubmit={save}><div className="grid-2 settings-grid">
+      <div className="card"><div className="card-header"><h3>Empresa</h3></div><div className="card-body">
+        <div className="form-group"><label className="form-label" htmlFor="settings-company">Nome da Empresa</label><input id="settings-company" className="form-control" {...field('company')} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-doc">CNPJ</label><input id="settings-doc" className="form-control" placeholder="00.000.000/0001-00" {...field('doc')} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-address">Endereço</label><input id="settings-address" className="form-control" placeholder="Rua, Número, Cidade" {...field('address')} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-tel">Telefone</label><input id="settings-tel" className="form-control" placeholder="(00) 00000-0000" {...field('tel')} /></div>
+        <p className="settings-hint">O nome da empresa aparece na barra lateral.</p>
+      </div></div>
+      <div className="card"><div className="card-header"><h3>Aparência</h3></div><div className="card-body">
+        <div className="form-group"><label className="form-label" htmlFor="settings-theme">Tema</label><select id="settings-theme" className="form-control" value={formTheme} onChange={(event) => setFormTheme(event.target.value)}><option value="dark">Escuro</option><option value="light">Claro</option></select></div>
+        <div className="form-group"><label className="form-label">Cor de destaque</label><div className="accent-options">{Object.entries(ACCENTS).map(([key, [color]]) => <button key={key} type="button" className={`accent-option ${form.accent === key ? 'selected' : ''}`} onClick={() => setForm((current) => ({ ...current, accent: key }))} aria-pressed={form.accent === key}><span className="accent-swatch" style={{ background: color }} />{accentNames[key]}</button>)}</div></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-density">Densidade</label><select id="settings-density" className="form-control" {...field('density')}><option value="confortavel">Confortável</option><option value="compacta">Compacta</option></select></div>
+        <label className="settings-check"><input type="checkbox" checked={form.startCollapsed} onChange={(event) => setForm((current) => ({ ...current, startCollapsed: event.target.checked }))} /> Abrir com a barra lateral recolhida</label>
+      </div></div>
+      <div className="card"><div className="card-header"><h3>PDV e Estoque</h3></div><div className="card-body">
+        <div className="form-group"><label className="form-label" htmlFor="settings-pay">Forma de pagamento padrão</label><select id="settings-pay" className="form-control" {...field('defaultPay')}><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option><option value="pix">Pix</option></select></div>
+        <div className="form-group"><label className="form-label" htmlFor="settings-min-stock">Estoque mínimo padrão de produto novo</label><input id="settings-min-stock" className="form-control" type="number" min="0" step="1" {...field('defaultMinStock')} /></div>
+        <div className="form-group"><label className="form-label">Versão</label><div className="form-control">InNovaERP v2.2 – InNovaIdeia</div></div>
+      </div></div>
+      <div className="card"><div className="card-header"><h3>Dados</h3></div><div className="card-body">
+        <p className="settings-hint">Os dados ficam neste navegador. Exporte um backup para guardar ou levar para outro aparelho.</p>
+        <div className="settings-actions">
+          <button type="button" className="btn btn-outline" onClick={onExport}><i className="fa-solid fa-download" /> Exportar backup</button>
+          <label className="btn btn-outline settings-import"><i className="fa-solid fa-upload" /> Importar backup<input type="file" accept="application/json,.json" hidden onChange={(event) => { onImport(event.target.files?.[0]); event.target.value = ''; }} /></label>
+          <button type="button" className="btn btn-danger" onClick={onReset}><i className="fa-solid fa-rotate-left" /> Restaurar demonstração</button>
+        </div>
+      </div></div>
+    </div>
+    <div className="settings-save"><button className="btn btn-primary" type="submit"><i className="fa-solid fa-floppy-disk" /> Salvar configurações</button></div>
+    </form>
+  </section>;
 }
 function StockAdjust({ products, initialId, onSave, close }) {
   const [productId, setProductId] = useState(initialId || products[0]?.id || '');

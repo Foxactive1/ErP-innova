@@ -5,11 +5,14 @@ import {
   buildSale,
   clampDiscount,
   clientPurchaseCount,
+  DEFAULT_SETTINGS,
   duplicateClient,
   duplicateProductCode,
   inventoryBreakdown,
   last7Days,
   localDateISO,
+  normalizeSettings,
+  parseBackup,
   productSalesReport,
   stockSliderMax,
   validStoreList,
@@ -150,4 +153,21 @@ test('ajuste de estoque calcula entrada, saída e sem alteração', () => {
   assert.deepEqual(adjustStock({ stock: 25 }, 25), { stock: 25, delta: 0, kind: 'sem-alteracao' });
   assert.equal(adjustStock({ stock: 25 }, -1), null);
   assert.equal(adjustStock({ stock: 25 }, 2.5), null);
+});
+
+test('configurações antigas ou inválidas voltam para o padrão seguro', () => {
+  assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+  const merged = normalizeSettings({ company: 'Minha Loja', accent: 'neon', defaultPay: 'boleto', defaultMinStock: -2 });
+  assert.equal(merged.company, 'Minha Loja');
+  assert.equal(merged.accent, 'roxo');
+  assert.equal(merged.defaultPay, 'dinheiro');
+  assert.equal(merged.defaultMinStock, 5);
+  assert.equal(normalizeSettings({ defaultMinStock: 0 }).defaultMinStock, 0);
+});
+
+test('backup só é aceito com as quatro listas', () => {
+  const ok = parseBackup(JSON.stringify({ products: [], clients: [], sales: [], fin: [], settings: { company: 'Loja' } }));
+  assert.equal(ok.settings.company, 'Loja');
+  assert.equal(parseBackup(JSON.stringify({ products: [] })), null);
+  assert.equal(parseBackup('não é json'), null);
 });
