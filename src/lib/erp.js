@@ -126,3 +126,21 @@ export function duplicateClient(clients, { doc, email }) {
     return sameDoc || sameEmail;
   });
 }
+
+// Manutenção de estoque: o controle deslizante vai de 0 até um teto com
+// folga sobre o estoque atual e o mínimo, arredondado para a dezena.
+export function stockSliderMax(product) {
+  const base = Math.max(100, (product?.stock || 0) * 2, (product?.min || 0) * 4);
+  return Math.ceil(base / 10) * 10;
+}
+
+export function adjustStock(product, newStock) {
+  const target = Number(newStock);
+  if (!product || !Number.isInteger(target) || target < 0) return null;
+  const delta = target - product.stock;
+  return {
+    stock: target,
+    delta,
+    kind: delta > 0 ? 'entrada' : delta < 0 ? 'saida' : 'sem-alteracao',
+  };
+}
