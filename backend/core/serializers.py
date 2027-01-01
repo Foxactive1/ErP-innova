@@ -39,12 +39,13 @@ class SaleSerializer(serializers.ModelSerializer):
 
 
 class FinancialEntrySerializer(serializers.ModelSerializer):
+    kind = serializers.ChoiceField(choices=FinancialEntry.Kind.choices, required=False, default=FinancialEntry.Kind.EXPENSE)
     occurred_on = serializers.DateField(required=False, default=timezone.localdate)
 
     class Meta:
         model = FinancialEntry
         fields = ["id", "sale", "description", "kind", "category", "amount", "occurred_on", "created_at"]
-        read_only_fields = ["id", "sale", "kind", "created_at"]
+        read_only_fields = ["id", "sale", "created_at"]
 
     def validate_kind(self, value):
         if value != FinancialEntry.Kind.EXPENSE:
