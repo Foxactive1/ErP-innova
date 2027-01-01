@@ -11,6 +11,7 @@ Passos manuais do dono do repositório, nesta ordem:
 3. **Descrição do repositório**: `InNovaERP — demo de gestão comercial em
    React + Vite: PDV, clientes, produtos, estoque, financeiro e relatórios,
    com persistência local.`
-4. **Screenshot**: feito. `docs/dashboard.png` (desktop) e
-   `docs/dashboard-mobile.png` (celular), com o desktop referenciado no
-   README.
+4. **Screenshot**: capturado (desktop e celular, tema escuro) e entregue
+   em pacote ao dono; a integração não publica arquivo binário. Subir
+   `dashboard.png` para `docs/` pela web do GitHub e referenciar no README
+   com `![Dashboard do InNovaERP](docs/dashboard.png)`.

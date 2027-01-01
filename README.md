@@ -4,7 +4,6 @@ Aplicação demonstrativa de gestão comercial feita com React e Vite. Reúne da
 
 **Demo publicada:** https://er-p-innova.vercel.app
 
-![Dashboard do InNovaERP](docs/dashboard.png)
 
 ## Requisitos
 
