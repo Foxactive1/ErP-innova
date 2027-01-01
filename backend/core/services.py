@@ -54,10 +54,11 @@ def create_sale(*, company, user, items, discount=Decimal("0"), payment_method="
             company=company, product=product, kind="sale", quantity_delta=-qty,
             balance_after=product.stock, reference=str(sale.id), created_by=user,
         )
-    FinancialEntry.objects.create(
-        company=company, sale=sale, description=f"Venda {sale.id}", kind=FinancialEntry.Kind.INCOME,
-        category="Vendas", amount=total, occurred_on=timezone.localdate(),
-    )
+    if total > 0:
+        FinancialEntry.objects.create(
+            company=company, sale=sale, description=f"Venda {sale.id}", kind=FinancialEntry.Kind.INCOME,
+            category="Vendas", amount=total, occurred_on=timezone.localdate(),
+        )
     return sale
 
 
