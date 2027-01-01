@@ -59,3 +59,49 @@ test("paginated and plain list payloads are supported", () => {
 test("client rejects missing tenant configuration", () => {
   assert.throws(() => createErpApi({ baseUrl: "https://erp.example.com", companyId: "" }), ApiError);
 });
+
+
+import {
+  mapProductFromApi, mapProductToApi, mapCustomerFromApi, mapCustomerToApi,
+  mapSaleFromApi, mapCheckoutToApi, mapFinanceFromApi, mapExpenseToApi,
+} from "../src/lib/api.js";
+
+test("product and customer adapters preserve UUIDs and translate field names", () => {
+  assert.deepEqual(mapProductFromApi({ id: "uuid-p", sku: "SKU-1", name: "Produto", price: "12.50", cost: "5", stock: 3, min_stock: 2 }), {
+    id: "uuid-p", code: "SKU-1", name: "Produto", category: "Geral", emoji: "📦",
+    price: 12.5, cost: 5, stock: 3, min: 2, active: true,
+  });
+  assert.equal(mapProductToApi({ name: "Produto", code: "SKU-1", price: 12.5, cost: 5, min: 2 }).sku, "SKU-1");
+  assert.equal(mapCustomerFromApi({ id: "uuid-c", name: "Ana", document: "123", phone: "999" }).id, "uuid-c");
+  assert.deepEqual(mapCustomerToApi({ name: "Ana", doc: "123", tel: "999" }), { name: "Ana", document: "123", email: "", phone: "999" });
+});
+
+test("checkout adapter converts UI percentage discount to backend currency amount", () => {
+  const payload = mapCheckoutToApi({
+    cart: [{ id: "product-uuid", price: 100, qty: 2 }], discount: 10, pay: "pix", clientId: "customer-uuid",
+  });
+  assert.deepEqual(payload, {
+    items: [{ product: "product-uuid", quantity: 2 }], discount: "20.00",
+    payment_method: "pix", customer: "customer-uuid",
+  });
+});
+
+test("sale adapter translates backend cancellation and financial amount discount", () => {
+  const sale = mapSaleFromApi({
+    id: "sale-uuid", subtotal: "200.00", discount: "20.00", total: "180.00",
+    payment_method: "card", status: "cancelled", created_at: "2027-01-01T12:00:00Z",
+    items: [{ product: "product-uuid", product_name: "Produto", sku: "SKU", quantity: 2, unit_price: "100", line_total: "200" }],
+  });
+  assert.equal(sale.id, "sale-uuid");
+  assert.equal(sale.discount, 10);
+  assert.equal(sale.status, "cancelada");
+  assert.equal(sale.pay, "cartao");
+  assert.equal(sale.lines[0].productId, "product-uuid");
+});
+
+test("finance adapter maps income and expense without changing amounts", () => {
+  assert.deepEqual(mapFinanceFromApi({ id: "fin-uuid", description: "Aluguel", kind: "expense", amount: "1200", occurred_on: "2027-01-01" }), {
+    id: "fin-uuid", desc: "Aluguel", type: "saida", category: "", value: 1200, date: "2027-01-01",
+  });
+  assert.equal(mapExpenseToApi({ desc: "Aluguel", value: 1200, date: "2027-01-01" }).amount, "1200.00");
+});
