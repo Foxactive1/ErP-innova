@@ -105,3 +105,32 @@ test("finance adapter maps income and expense without changing amounts", () => {
   });
   assert.equal(mapExpenseToApi({ desc: "Aluguel", value: 1200, date: "2027-01-01" }).amount, "1200.00");
 });
+
+
+test("domain methods call the documented API routes and methods", async () => {
+  const calls = [];
+  const api = createErpApi({
+    baseUrl: "https://erp.example.com", companyId: "company-uuid", token: "jwt",
+    fetchImpl: async (url, options) => {
+      calls.push({ url, method: options.method, body: options.body ? JSON.parse(options.body) : undefined });
+      return { ok: true, status: 200, json: async () => ({ id: "ok" }) };
+    },
+  });
+  await api.createProduct({ name: "A" });
+  await api.updateProduct("product-uuid", { name: "B" });
+  await api.adjustStock("product-uuid", 2, "Contagem");
+  await api.createCustomer({ name: "Ana" });
+  await api.checkout({ items: [] });
+  await api.cancelSale("sale-uuid", "Solicitação");
+  await api.createExpense({ description: "Internet", amount: "80.00" });
+  assert.deepEqual(calls.map(({ url, method }) => [url, method]), [
+    ["https://erp.example.com/api/v1/products/", "POST"],
+    ["https://erp.example.com/api/v1/products/product-uuid/", "PATCH"],
+    ["https://erp.example.com/api/v1/products/product-uuid/stock-adjustment/", "POST"],
+    ["https://erp.example.com/api/v1/customers/", "POST"],
+    ["https://erp.example.com/api/v1/sales/checkout/", "POST"],
+    ["https://erp.example.com/api/v1/sales/sale-uuid/cancel/", "POST"],
+    ["https://erp.example.com/api/v1/finance/", "POST"],
+  ]);
+  assert.deepEqual(calls[2].body, { quantity_delta: 2, reason: "Contagem" });
+});
