@@ -11,7 +11,9 @@ import {
   DEFAULT_SETTINGS,
   duplicateClient,
   duplicateProductCode,
+  inPeriod,
   inventoryBreakdown,
+  periodRange,
   isCancelledSale,
   last7Days,
   localDateISO,
@@ -225,4 +227,16 @@ test('movimentações ganham id sequencial e ignoram quantidade zero', () => {
 test('backup antigo sem histórico importa com histórico vazio', () => {
   const backup = parseBackup(JSON.stringify({ products: [], clients: [], sales: [], fin: [] }));
   assert.deepEqual(backup.movements, []);
+});
+
+test('período filtra hoje, últimos dias e intervalo personalizado', () => {
+  const today = '2027-01-15';
+  assert.deepEqual(periodRange('hoje', today), { from: '2027-01-15', to: '2027-01-15' });
+  assert.deepEqual(periodRange('7d', today), { from: '2027-01-09', to: '2027-01-15' });
+  assert.deepEqual(periodRange('30d', today), { from: '2026-12-17', to: '2027-01-15' });
+  assert.equal(inPeriod('2027-01-09', periodRange('7d', today)), true);
+  assert.equal(inPeriod('2027-01-08', periodRange('7d', today)), false);
+  assert.equal(inPeriod('2020-05-01', periodRange('tudo', today)), true);
+  assert.equal(inPeriod('2027-01-20', periodRange('custom', today, { from: '2027-01-10', to: '' })), true);
+  assert.equal(inPeriod('', periodRange('hoje', today)), false);
 });
