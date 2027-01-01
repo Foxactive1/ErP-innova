@@ -592,3 +592,10 @@ code{font-size:12px;background:var(--bg3);padding:2px 6px;border-radius:4px;colo
 
 /* Histórico de movimentações */
 .movements-card{margin-top:20px}
+
+/* Filtro por período */
+.period-filter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
+.period-tabs{margin-bottom:0}
+.period-dates{display:flex;gap:12px;flex-wrap:wrap}
+.period-dates label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary)}
+.period-dates .form-control{width:auto}

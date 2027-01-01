@@ -239,3 +239,25 @@ export function buildMovements(existing, entries, date) {
     .filter((entry) => entry.qty !== 0)
     .map((entry) => ({ id: next++, date, ref: '', ...entry }));
 }
+
+// Filtro por período dos relatórios e do financeiro. Datas ISO locais
+// (AAAA-MM-DD) comparam como texto, sem fuso no caminho.
+export function periodRange(preset, todayIso, custom = {}) {
+  if (preset === 'hoje') return { from: todayIso, to: todayIso };
+  if (preset === '7d' || preset === '30d') {
+    const days = preset === '7d' ? 6 : 29;
+    const start = new Date(`${todayIso}T12:00:00`);
+    start.setDate(start.getDate() - days);
+    return { from: localDateISO(start), to: todayIso };
+  }
+  if (preset === 'custom') return { from: custom.from || '', to: custom.to || '' };
+  return { from: '', to: '' };
+}
+
+export function inPeriod(date, range) {
+  if (!range.from && !range.to) return true;
+  if (!date) return false;
+  if (range.from && date < range.from) return false;
+  if (range.to && date > range.to) return false;
+  return true;
+}
