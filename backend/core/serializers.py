@@ -44,7 +44,7 @@ class FinancialEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialEntry
         fields = ["id", "sale", "description", "kind", "category", "amount", "occurred_on", "created_at"]
-        read_only_fields = ["id", "sale", "created_at"]
+        read_only_fields = ["id", "sale", "kind", "created_at"]
 
     def validate_kind(self, value):
         if value != FinancialEntry.Kind.EXPENSE:
