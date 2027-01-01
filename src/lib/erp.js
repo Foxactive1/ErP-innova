@@ -20,19 +20,32 @@ export function buildSale({ id, cart, discount, pay, client, date }) {
   const cleanDiscount = clampDiscount(discount);
   const subtotal = round2(cart.reduce((sum, line) => sum + line.price * line.qty, 0));
   const total = round2(subtotal * (1 - cleanDiscount / 100));
-  return {
-    id,
-    clientId: client?.id ?? null,
-    client: client?.name || 'Consumidor Final',
-    items: cart.reduce((n, line) => n + line.qty, 0),
-    lines: cart.map((line) => ({
+  // O desconto é rateado nas linhas: o total de cada linha já é líquido, para
+  // a receita por produto fechar com o total da venda. O resíduo de
+  // arredondamento vai na última linha.
+  let allocated = 0;
+  const lines = cart.map((line, index) => {
+    const grossTotal = round2(line.price * line.qty);
+    const lineTotal = index === cart.length - 1
+      ? round2(total - allocated)
+      : round2(grossTotal * (1 - cleanDiscount / 100));
+    allocated = round2(allocated + lineTotal);
+    return {
       productId: line.id,
       code: line.code,
       name: line.name,
       qty: line.qty,
       price: line.price,
-      total: round2(line.price * line.qty),
-    })),
+      grossTotal,
+      total: lineTotal,
+    };
+  });
+  return {
+    id,
+    clientId: client?.id ?? null,
+    client: client?.name || 'Consumidor Final',
+    items: cart.reduce((n, line) => n + line.qty, 0),
+    lines,
     subtotal,
     discount: cleanDiscount,
     total,
@@ -75,8 +88,13 @@ export function productSalesReport(sales, products) {
   for (const sale of sales) {
     for (const line of sale.lines || []) {
       const current = byProduct.get(line.productId) || { qty: 0, revenue: 0 };
+      // Linha nova já traz total líquido (com grossTotal ao lado). Linha
+      // gravada antes do rateio traz total bruto: aplica o desconto da venda.
+      const netTotal = line.grossTotal != null
+        ? line.total
+        : round2(line.total * (1 - clampDiscount(sale.discount) / 100));
       current.qty += line.qty;
-      current.revenue = round2(current.revenue + line.total);
+      current.revenue = round2(current.revenue + netTotal);
       byProduct.set(line.productId, current);
     }
   }
