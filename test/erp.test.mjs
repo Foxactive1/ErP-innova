@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildSale,
+  clampDiscount,
+  clientPurchaseCount,
+  duplicateClient,
+  duplicateProductCode,
+  inventoryBreakdown,
+  last7Days,
+  localDateISO,
+  productSalesReport,
+  validStoreList,
+} from '../src/lib/erp.js';
+
+const cart = [
+  { id: 1, code: 'EL-001', name: 'Smartphone', price: 100, qty: 2 },
+  { id: 2, code: 'EL-002', name: 'Fone', price: 50.5, qty: 1 },
+];
+
+test('data da venda usa o dia local, não UTC', () => {
+  assert.equal(localDateISO(new Date(2026, 11, 31, 23, 51)), '2026-12-31');
+  assert.equal(localDateISO(new Date(2027, 0, 1, 0, 5)), '2027-01-01');
+});
+
+test('desconto é limitado a 0–100 e gravado já limitado', () => {
+  assert.equal(clampDiscount(150), 100);
+  assert.equal(clampDiscount(-5), 0);
+  const sale = buildSale({ id: 9, cart, discount: 150, pay: 'pix', client: null, date: '2026-12-31' });
+  assert.equal(sale.discount, 100);
+  assert.equal(sale.total, 0);
+});
+
+test('venda guarda linhas e clientId para os relatórios', () => {
+  const sale = buildSale({
+    id: 9, cart, discount: 10, pay: 'cartao',
+    client: { id: 3, name: 'Ana Lima' }, date: '2026-12-31',
+  });
+  assert.equal(sale.clientId, 3);
+  assert.equal(sale.items, 3);
+  assert.equal(sale.subtotal, 250.5);
+  assert.equal(sale.total, 225.45);
+  assert.deepEqual(sale.lines.map((l) => [l.productId, l.qty]), [[1, 2], [2, 1]]);
+});
+
+test('gráfico de 7 dias soma a receita real por dia', () => {
+  const sales = [
+    { date: '2026-12-31', total: 100 },
+    { date: '2026-12-31', total: 50.5 },
+    { date: '2026-12-25', total: 20 },
+    { date: '2026-12-20', total: 999 },
+  ];
+  const days = last7Days(sales, new Date(2026, 11, 31, 12));
+  assert.equal(days.length, 7);
+  assert.equal(days[0].iso, '2026-12-25');
+  assert.equal(days[0].revenue, 20);
+  assert.equal(days[6].iso, '2026-12-31');
+  assert.equal(days[6].revenue, 150.5);
+});
+
+test('donut de estoque reflete o catálogo', () => {
+  const products = [
+    { stock: 25, min: 5 }, { stock: 3, min: 10 }, { stock: 0, min: 5 }, { stock: 60, min: 20 },
+  ];
+  const result = inventoryBreakdown(products);
+  assert.deepEqual([result.available, result.low, result.out], [2, 1, 1]);
+  assert.equal(result.availablePct, 50);
+});
+
+test('relatório de produtos ignora venda antiga sem linhas', () => {
+  const sales = [
+    { id: 1, client: 'Ana', total: 999 },
+    buildSale({ id: 2, cart, discount: 0, pay: 'pix', client: null, date: '2026-12-31' }),
+  ];
+  const report = productSalesReport(sales, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+  assert.deepEqual(report.map((r) => [r.qty, r.revenue]), [[2, 200], [1, 50.5], [0, 0]]);
+});
+
+test('compras do cliente casam por clientId e, no legado, por nome', () => {
+  const sales = [
+    { clientId: 3, client: 'Nome Antigo' },
+    { client: 'Ana Lima' },
+    { clientId: 4, client: 'Ana Lima' },
+  ];
+  assert.equal(clientPurchaseCount(sales, { id: 3, name: 'Ana Lima' }), 2);
+});
+
+test('localStorage com formato inválido volta para o padrão', () => {
+  assert.deepEqual(validStoreList({ quebrado: true }, [1]), [1]);
+  assert.deepEqual(validStoreList([2], [1]), [2]);
+});
+
+test('SKU, CPF e e-mail duplicados são detectados', () => {
+  assert.equal(duplicateProductCode([{ code: 'EL-001' }], ' el-001 '), true);
+  assert.equal(duplicateProductCode([{ code: 'EL-001' }], 'EL-002'), false);
+  const clients = [{ doc: '123.456.789-00', email: 'ana@email.com' }];
+  assert.equal(duplicateClient(clients, { doc: '12345678900', email: '' }), true);
+  assert.equal(duplicateClient(clients, { doc: '', email: 'ANA@email.com' }), true);
+  assert.equal(duplicateClient(clients, { doc: '', email: 'outra@email.com' }), false);
+});
