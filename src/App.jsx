@@ -336,7 +336,11 @@ function Finance({ fin, onAdd }) {
 }
 function Settings({ theme, setTheme, notify, settings, setSettings, onExport, onImport, onReset, onConnectApi }) {
   const [form, setForm] = useState(settings);
-  const [formTheme, setFormTheme] = useState(theme);\n  const [apiUsername, setApiUsername] = useState('');\n  const [apiPassword, setApiPassword] = useState('');\n  const [apiBusy, setApiBusy] = useState(false);\n  const [apiResult, setApiResult] = useState('');
+  const [formTheme, setFormTheme] = useState(theme);
+  const [apiUsername, setApiUsername] = useState('');
+  const [apiPassword, setApiPassword] = useState('');
+  const [apiBusy, setApiBusy] = useState(false);
+  const [apiResult, setApiResult] = useState('');
   const save = (event) => {
     event.preventDefault();
     setSettings(normalizeSettings(form));
