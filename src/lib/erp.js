@@ -115,14 +115,15 @@ export function clientPurchaseCount(sales, client) {
 
 const normalize = (value) => String(value || '').trim().toLowerCase();
 
-export function duplicateProductCode(products, code) {
+export function duplicateProductCode(products, code, exceptId = null) {
   if (!normalize(code)) return false;
-  return products.some((p) => normalize(p.code) === normalize(code));
+  return products.some((p) => p.id !== exceptId && normalize(p.code) === normalize(code));
 }
 
-export function duplicateClient(clients, { doc, email }) {
+export function duplicateClient(clients, { doc, email }, exceptId = null) {
   const cleanDoc = String(doc || '').replace(/\D/g, '');
   return clients.some((c) => {
+    if (c.id === exceptId) return false;
     const sameDoc = cleanDoc && String(c.doc || '').replace(/\D/g, '') === cleanDoc;
     const sameEmail = normalize(email) && normalize(c.email) === normalize(email);
     return sameDoc || sameEmail;

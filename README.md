@@ -23,7 +23,7 @@ npm run preview
 
 ## Funcionalidades
 
-- Cadastro e consulta de produtos e clientes
+- Cadastro, edição e consulta de produtos e clientes
 - Entrada de estoque, manutenção com controle deslizante e alertas de nível baixo
 - Carrinho de PDV com desconto, cliente e forma de pagamento
 - Registro de vendas com cancelamento e estorno de estoque/financeiro, e lançamentos financeiros
