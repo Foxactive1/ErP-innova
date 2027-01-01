@@ -51,6 +51,7 @@ export function buildSale({ id, cart, discount, pay, client, date }) {
     total,
     pay,
     date,
+    status: 'paga',
   };
 }
 
@@ -61,7 +62,7 @@ export function last7Days(sales, today = new Date()) {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
     const iso = localDateISO(day);
     const revenue = round2(
-      sales.filter((sale) => sale.date === iso).reduce((sum, sale) => sum + (Number(sale.total) || 0), 0),
+      sales.filter((sale) => sale.date === iso && !isCancelledSale(sale)).reduce((sum, sale) => sum + (Number(sale.total) || 0), 0),
     );
     days.push({
       iso,
@@ -86,6 +87,7 @@ export function inventoryBreakdown(products) {
 export function productSalesReport(sales, products) {
   const byProduct = new Map();
   for (const sale of sales) {
+    if (isCancelledSale(sale)) continue;
     for (const line of sale.lines || []) {
       const current = byProduct.get(line.productId) || { qty: 0, revenue: 0 };
       // Linha nova já traz total líquido (com grossTotal ao lado). Linha
@@ -106,9 +108,9 @@ export function productSalesReport(sales, products) {
 }
 
 export function clientPurchaseCount(sales, client) {
-  return sales.filter((sale) =>
-    sale.clientId != null ? sale.clientId === client.id : sale.client === client.name,
-  ).length;
+  return sales.filter((sale) => !isCancelledSale(sale) && (
+    sale.clientId != null ? sale.clientId === client.id : sale.client === client.name
+  )).length;
 }
 
 const normalize = (value) => String(value || '').trim().toLowerCase();
@@ -195,4 +197,24 @@ export function parseBackup(text) {
   } catch {
     return null;
   }
+}
+
+// Cancelamento de venda: venda antiga sem status conta como paga. Cancelar
+// duas vezes não estorna duas vezes.
+export function isCancelledSale(sale) {
+  return sale?.status === 'cancelada';
+}
+
+export function activeSales(sales) {
+  return sales.filter((sale) => !isCancelledSale(sale));
+}
+
+export function cancelSaleRecord(sales, id, date) {
+  const sale = sales.find((item) => item.id === id);
+  if (!sale || isCancelledSale(sale)) return null;
+  const cancelled = { ...sale, status: 'cancelada', cancelledAt: date };
+  return {
+    sale: cancelled,
+    sales: sales.map((item) => (item.id === id ? cancelled : item)),
+  };
 }

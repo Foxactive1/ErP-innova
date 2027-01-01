@@ -26,7 +26,7 @@ npm run preview
 - Cadastro e consulta de produtos e clientes
 - Entrada de estoque, manutenção com controle deslizante e alertas de nível baixo
 - Carrinho de PDV com desconto, cliente e forma de pagamento
-- Registro de vendas e lançamentos financeiros
+- Registro de vendas com cancelamento e estorno de estoque/financeiro, e lançamentos financeiros
 - Relatório de vendas com exportação CSV, incluindo itens vendidos por produto
 - Dashboard com receita real dos últimos 7 dias e condição atual do estoque
 - Configurações personalizadas persistidas: empresa, tema, cor de destaque, densidade, pagamento e estoque mínimo padrão, backup em JSON

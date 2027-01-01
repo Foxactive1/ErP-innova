@@ -1,14 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  activeSales,
   adjustStock,
   buildSale,
+  cancelSaleRecord,
   clampDiscount,
   clientPurchaseCount,
   DEFAULT_SETTINGS,
   duplicateClient,
   duplicateProductCode,
   inventoryBreakdown,
+  isCancelledSale,
   last7Days,
   localDateISO,
   normalizeSettings,
@@ -170,4 +173,27 @@ test('backup só é aceito com as quatro listas', () => {
   assert.equal(ok.settings.company, 'Loja');
   assert.equal(parseBackup(JSON.stringify({ products: [] })), null);
   assert.equal(parseBackup('não é json'), null);
+});
+
+test('cancelar venda marca status e não estorna duas vezes', () => {
+  const sales = [{ id: 1, total: 100 }, { id: 2, total: 50, status: 'paga' }];
+  const result = cancelSaleRecord(sales, 1, '2027-01-01');
+  assert.equal(result.sale.status, 'cancelada');
+  assert.equal(result.sale.cancelledAt, '2027-01-01');
+  assert.equal(cancelSaleRecord(result.sales, 1, '2027-01-02'), null);
+  assert.equal(cancelSaleRecord(sales, 99, '2027-01-01'), null);
+  assert.equal(isCancelledSale({}), false);
+  assert.deepEqual(activeSales(result.sales).map((s) => s.id), [2]);
+});
+
+test('venda cancelada sai do gráfico, do relatório e das compras do cliente', () => {
+  const sale = buildSale({
+    id: 20, cart, discount: 0, pay: 'pix',
+    client: { id: 3, name: 'Ana Lima' }, date: '2027-01-01',
+  });
+  const cancelled = { ...sale, status: 'cancelada' };
+  assert.equal(last7Days([cancelled], new Date(2027, 0, 1, 12))[6].revenue, 0);
+  assert.deepEqual(productSalesReport([cancelled], [{ id: 1 }])[0].qty, 0);
+  assert.equal(clientPurchaseCount([cancelled], { id: 3, name: 'Ana Lima' }), 0);
+  assert.equal(sale.status, 'paga');
 });
