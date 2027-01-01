@@ -2,6 +2,9 @@
 
 Aplicação demonstrativa de gestão comercial feita com React e Vite. Reúne dashboard, ponto de venda, clientes, produtos, estoque, relatórios e fluxo financeiro em uma interface responsiva.
 
+**Demo publicada:** https://er-p-innova.vercel.app
+
+
 ## Requisitos
 
 - Node.js 18 ou superior

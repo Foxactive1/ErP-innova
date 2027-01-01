@@ -63,7 +63,8 @@ function App() {
   const [page, setPage] = useState('dashboard');
   const [theme, setTheme] = useState(() => localStorage.getItem('erp-theme') || 'dark');
   const [settings, setSettings] = useState(readSettings);
-  const [collapsed, setCollapsed] = useState(() => readSettings().startCollapsed);
+  // No celular a sidebar é fixa sobre o conteúdo: abre recolhida.
+  const [collapsed, setCollapsed] = useState(() => readSettings().startCollapsed || window.innerWidth <= 760);
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState('');
   const [toast, setToast] = useState('');
@@ -249,7 +250,7 @@ function App() {
   return <div className="erp-app">
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-logo"><div className="logo-icon">IE</div><div className="logo-text"><h2>InNovaERP</h2><span>{settings.company || 'InNovaIdeia'}</span></div></div>
-      <nav>{NAV.map((group) => <div key={group.group}><div className="sidebar-section">{group.group}</div>{group.items.map(([id, icon, label]) => <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => { setPage(id); setQuery(''); }}><i className={`fa-solid fa-${icon}`} /><span>{label}</span>{id === 'pdv' && <span className="badge">Novo</span>}</button>)}</div>)}</nav>
+      <nav>{NAV.map((group) => <div key={group.group}><div className="sidebar-section">{group.group}</div>{group.items.map(([id, icon, label]) => <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => { setPage(id); setQuery(''); if (window.innerWidth <= 760) setCollapsed(true); }}><i className={`fa-solid fa-${icon}`} /><span>{label}</span>{id === 'pdv' && <span className="badge">Novo</span>}</button>)}</div>)}</nav>
       <div className="sidebar-bottom"><button className="nav-item" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><i className={`fa-solid fa-${theme === 'dark' ? 'sun' : 'moon'}`} /><span>Tema</span></button></div>
     </aside>
     <main className="main">
