@@ -197,3 +197,15 @@ test('venda cancelada sai do gráfico, do relatório e das compras do cliente', 
   assert.equal(clientPurchaseCount([cancelled], { id: 3, name: 'Ana Lima' }), 0);
   assert.equal(sale.status, 'paga');
 });
+
+test('edição não acusa duplicidade contra o próprio registro', () => {
+  const products = [{ id: 1, code: 'EL-001' }, { id: 2, code: 'EL-002' }];
+  assert.equal(duplicateProductCode(products, 'EL-001', 1), false);
+  assert.equal(duplicateProductCode(products, 'EL-002', 1), true);
+  const clients = [
+    { id: 1, doc: '123.456.789-00', email: 'ana@email.com' },
+    { id: 2, doc: '987.654.321-00', email: 'bia@email.com' },
+  ];
+  assert.equal(duplicateClient(clients, { doc: '12345678900', email: 'ana@email.com' }, 1), false);
+  assert.equal(duplicateClient(clients, { doc: '', email: 'bia@email.com' }, 1), true);
+});
