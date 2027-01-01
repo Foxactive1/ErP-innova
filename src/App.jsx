@@ -124,7 +124,7 @@ function App() {
     };
     // Token remains in the current tab session; the password is never persisted.
     sessionStorage.setItem('erp-api-access-token', tokens.access);
-    sessionStorage.setItem('erp-api-base-url', apiBaseUrl.replace(/\\/+$/, ''));
+    sessionStorage.setItem('erp-api-base-url', apiBaseUrl.replace(/\/+$/, ''));
     sessionStorage.setItem('erp-api-company-id', apiCompanyId);
     return counts;
   };
