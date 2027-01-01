@@ -98,3 +98,39 @@ test('SKU, CPF e e-mail duplicados são detectados', () => {
   assert.equal(duplicateClient(clients, { doc: '', email: 'ANA@email.com' }), true);
   assert.equal(duplicateClient(clients, { doc: '', email: 'outra@email.com' }), false);
 });
+
+test('desconto é rateado nas linhas e fecha com o total da venda', () => {
+  const sale = buildSale({
+    id: 10, cart, discount: 10, pay: 'pix', client: null, date: '2027-01-01',
+  });
+  assert.equal(sale.total, 225.45);
+  assert.deepEqual(sale.lines.map((l) => [l.grossTotal, l.total]), [[200, 180], [50.5, 45.45]]);
+  assert.equal(
+    Math.round(sale.lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100,
+    sale.total,
+  );
+  const report = productSalesReport([sale], [{ id: 1 }, { id: 2 }]);
+  assert.deepEqual(report.map((r) => r.revenue), [180, 45.45]);
+});
+
+test('resíduo de arredondamento do rateio vai na última linha', () => {
+  const oddCart = [
+    { id: 1, code: 'A', name: 'A', price: 33.33, qty: 1 },
+    { id: 2, code: 'B', name: 'B', price: 33.33, qty: 1 },
+    { id: 3, code: 'C', name: 'C', price: 33.33, qty: 1 },
+  ];
+  const sale = buildSale({ id: 11, cart: oddCart, discount: 10, pay: 'pix', client: null, date: '2027-01-01' });
+  assert.equal(
+    Math.round(sale.lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100,
+    sale.total,
+  );
+});
+
+test('linha antiga sem rateio tem o desconto aplicado no relatório', () => {
+  const legacySale = {
+    id: 12, discount: 10, total: 180,
+    lines: [{ productId: 1, qty: 2, price: 100, total: 200 }],
+  };
+  const report = productSalesReport([legacySale], [{ id: 1 }]);
+  assert.equal(report[0].revenue, 180);
+});
