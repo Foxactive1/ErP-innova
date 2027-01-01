@@ -29,7 +29,7 @@ npm run preview
 - Registro de vendas e lançamentos financeiros
 - Relatório de vendas com exportação CSV, incluindo itens vendidos por produto
 - Dashboard com receita real dos últimos 7 dias e condição atual do estoque
-- Configurações da empresa persistidas no navegador
+- Configurações personalizadas persistidas: empresa, tema, cor de destaque, densidade, pagamento e estoque mínimo padrão, backup em JSON
 - Tema claro ou escuro
 - Persistência local no navegador via `localStorage`
 
