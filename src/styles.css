@@ -558,3 +558,15 @@ code{font-size:12px;background:var(--bg3);padding:2px 6px;border-radius:4px;colo
   .grid-60-40,.grid-2,.grid-3{grid-template-columns:1fr}
   .header-actions{flex-wrap:wrap}
 }
+
+/* Manutenção de estoque com controle deslizante */
+.row-actions{display:flex;gap:6px}
+.stock-adjust-values{display:flex;align-items:center;gap:16px;margin:4px 0 18px}
+.stock-adjust-values div{display:flex;flex-direction:column}
+.stock-adjust-values span{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);font-weight:600}
+.stock-adjust-values strong{font-size:26px;font-weight:800;color:var(--text);line-height:1.1}
+.stock-adjust-values i{color:var(--text3)}
+.stock-adjust-values .tag{margin-left:auto}
+.stock-slider{width:100%;accent-color:var(--accent);height:32px;cursor:pointer}
+.stock-slider-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--text3)}
+.stock-adjust-delta{display:flex;align-items:center;font-weight:700}

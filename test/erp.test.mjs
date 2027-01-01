@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  adjustStock,
   buildSale,
   clampDiscount,
   clientPurchaseCount,
@@ -10,6 +11,7 @@ import {
   last7Days,
   localDateISO,
   productSalesReport,
+  stockSliderMax,
   validStoreList,
 } from '../src/lib/erp.js';
 
@@ -133,4 +135,19 @@ test('linha antiga sem rateio tem o desconto aplicado no relatório', () => {
   };
   const report = productSalesReport([legacySale], [{ id: 1 }]);
   assert.equal(report[0].revenue, 180);
+});
+
+test('controle deslizante de estoque tem teto com folga', () => {
+  assert.equal(stockSliderMax({ stock: 25, min: 5 }), 100);
+  assert.equal(stockSliderMax({ stock: 80, min: 5 }), 160);
+  assert.equal(stockSliderMax({ stock: 10, min: 40 }), 160);
+  assert.equal(stockSliderMax(null), 100);
+});
+
+test('ajuste de estoque calcula entrada, saída e sem alteração', () => {
+  assert.deepEqual(adjustStock({ stock: 25 }, 40), { stock: 40, delta: 15, kind: 'entrada' });
+  assert.deepEqual(adjustStock({ stock: 25 }, 10), { stock: 10, delta: -15, kind: 'saida' });
+  assert.deepEqual(adjustStock({ stock: 25 }, 25), { stock: 25, delta: 0, kind: 'sem-alteracao' });
+  assert.equal(adjustStock({ stock: 25 }, -1), null);
+  assert.equal(adjustStock({ stock: 25 }, 2.5), null);
 });
