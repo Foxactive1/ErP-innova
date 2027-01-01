@@ -193,6 +193,8 @@ export function parseBackup(text) {
       clients: data.clients,
       sales: data.sales,
       fin: data.fin,
+      // Backup antigo, sem histórico, importa com histórico vazio.
+      movements: Array.isArray(data.movements) ? data.movements : [],
       settings: normalizeSettings(data.settings),
     };
   } catch {
@@ -218,4 +220,22 @@ export function cancelSaleRecord(sales, id, date) {
     sale: cancelled,
     sales: sales.map((item) => (item.id === id ? cancelled : item)),
   };
+}
+
+// Histórico de movimentações de estoque: cada entrada guarda produto pelo
+// nome da época, quantidade com sinal e saldo depois do movimento.
+export const MOVEMENT_LABELS = {
+  cadastro: 'Cadastro',
+  entrada: 'Entrada',
+  ajuste: 'Ajuste',
+  venda: 'Venda',
+  estorno: 'Estorno',
+  exclusao: 'Exclusão',
+};
+
+export function buildMovements(existing, entries, date) {
+  let next = existing.length ? Math.max(...existing.map((item) => item.id)) + 1 : 1;
+  return entries
+    .filter((entry) => entry.qty !== 0)
+    .map((entry) => ({ id: next++, date, ref: '', ...entry }));
 }
